@@ -50,6 +50,15 @@ internal sealed class ShipinkHttp
         return result.Data ?? throw NoData(path);
     }
 
+    /// <summary>For calls that send a body and get a list back; no data is an empty list.</summary>
+    public async Task<IReadOnlyList<T>> ListAsync<TBody, T>(HttpMethod method, string path, TBody body, CancellationToken ct)
+    {
+        if (body is null) throw new ArgumentNullException(nameof(body));
+        var bytes = JsonSerializer.SerializeToUtf8Bytes(body, Json<TBody>.Info);
+        var result = await SendAsync<List<T>>(method, path, bytes, _options.Timeout, null, ct).ConfigureAwait(false);
+        return result.Data ?? (IReadOnlyList<T>)Array.Empty<T>();
+    }
+
     public Task DeleteAsync(string path, CancellationToken ct) =>
         SendAsync<object>(HttpMethod.Delete, path, null, _options.Timeout, null, ct);
 
@@ -147,7 +156,7 @@ internal sealed class ShipinkHttp
                         && (error is null || error.IsRetryable || (isRead && error.StatusCode is 502 or 503 or 504));
             if (!retry) throw error!;
 
-            await _options.Delay(TimeSpan.FromSeconds(1 << attempt), ct).ConfigureAwait(false);
+            await _options.Delay(TimeSpan.FromSeconds(1 << Math.Min(attempt, 20)), ct).ConfigureAwait(false);
         }
     }
 

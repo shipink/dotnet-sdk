@@ -88,7 +88,7 @@ public sealed class RatesResource
     /// and a price of 0 means "no price for this route" (<see cref="Rate.HasPrice"/>).
     /// </summary>
     public async Task<IReadOnlyList<Rate>> CalculateAsync(RateRequest request, CancellationToken cancellationToken = default) =>
-        await _http.SendAsync<RateRequest, List<Rate>>(HttpMethod.Post, "/rates", request, cancellationToken).ConfigureAwait(false);
+        await _http.ListAsync<RateRequest, Rate>(HttpMethod.Post, "/rates", request, cancellationToken).ConfigureAwait(false);
 }
 
 /// <summary>Delivery status.</summary>

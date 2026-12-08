@@ -129,7 +129,73 @@ public class ShipinkClientTests
         Assert.Empty(api.ApiCalls);
     }
 
+    [Fact]
+    public async Task A_login_service_that_is_down_is_not_an_authentication_error()
+    {
+        var (client, api, _, _) = Create(_ => FakeApi.Json(200, OneOrder));
+        api.Token = _ => FakeApi.Json(503, """{"message":"upstream is down"}""");
+
+        var ex = await Assert.ThrowsAsync<ShipinkException>(() => client.Orders.GetAsync("a"));
+
+        Assert.Equal(503, ex.StatusCode);
+        Assert.Equal("upstream is down", ex.Message);
+    }
+
+    [Fact]
+    public async Task A_failing_refresh_is_not_mistaken_for_an_expired_one()
+    {
+        var (client, api, clock, _) = Create(_ => FakeApi.Json(200, OneOrder));
+        await client.Orders.GetAsync("a");
+
+        api.Token = _ => FakeApi.Empty(502);
+        clock.Now = clock.Now.AddHours(2);
+        var ex = await Assert.ThrowsAsync<ShipinkException>(() => client.Orders.GetAsync("b"));
+        Assert.Equal(502, ex.StatusCode);
+        Assert.Equal(2, api.TokenCalls.Count); // login, failed refresh; no second login
+
+        // The refresh token is still good once the service is back.
+        api.Token = null;
+        await client.Orders.GetAsync("c");
+        Assert.Contains("refresh-1", api.TokenCalls[2].Body);
+    }
+
+    [Fact]
+    public async Task A_rejected_refresh_token_is_not_offered_again()
+    {
+        var (client, api, clock, _) = Create(_ => FakeApi.Json(200, OneOrder));
+        await client.Orders.GetAsync("a");
+
+        api.Token = _ => FakeApi.Json(401, """{"error":"invalid_grant"}""");
+        clock.Now = clock.Now.AddHours(2);
+        await Assert.ThrowsAsync<ShipinkAuthenticationException>(() => client.Orders.GetAsync("b"));
+        await Assert.ThrowsAsync<ShipinkAuthenticationException>(() => client.Orders.GetAsync("c"));
+
+        Assert.Equal(4, api.TokenCalls.Count); // login; refresh + login; login only
+        Assert.Contains("password", api.TokenCalls[3].Body);
+    }
+
     // ─── Responses ──────────────────────────────────────────────────────────
+
+    [Fact]
+    public async Task Rates_without_data_are_an_empty_list()
+    {
+        var (client, _, _, _) = Create(_ => FakeApi.Json(200, """{"success":true,"meta":{"message":"ok"},"data":null}"""));
+
+        Assert.Empty(await client.Rates.CalculateAsync(new RateRequest()));
+    }
+
+    [Fact]
+    public async Task A_date_in_an_unexpected_shape_does_not_break_the_rest_of_the_answer()
+    {
+        var (client, _, _, _) = Create(_ => FakeApi.Json(200,
+            """{"success":true,"data":{"id":"o1","placed_at":{"seconds":1},"created_at":[1,2],"currency":"TRY"}}"""));
+
+        var order = await client.Orders.GetAsync("o1");
+
+        Assert.Null(order.PlacedAt);
+        Assert.Null(order.CreatedAt);
+        Assert.Equal("TRY", order.Currency);
+    }
 
     [Fact]
     public async Task Reads_a_wrapped_list_and_its_total()

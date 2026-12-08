@@ -60,6 +60,13 @@ internal sealed class LenientDateConverter : JsonConverter<DateTimeOffset?>
 {
     public override DateTimeOffset? Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options)
     {
+        if (reader.TokenType is JsonTokenType.StartObject or JsonTokenType.StartArray)
+        {
+            // Step over the whole value, or the fields after it cannot be read.
+            var depth = reader.CurrentDepth;
+            while (reader.Read() && reader.CurrentDepth > depth) { }
+            return null;
+        }
         if (reader.TokenType != JsonTokenType.String) return null;
 
         if (!reader.TryGetDateTimeOffset(out var value))

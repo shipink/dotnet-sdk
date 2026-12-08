@@ -57,7 +57,11 @@ internal sealed class TokenProvider
 
             TokenBody? token = null;
             if (!string.IsNullOrEmpty(s?.Refresh))
+            {
                 token = await RequestAsync(new TokenRequest { RefreshToken = s!.Refresh }, throwOnFailure: false, ct).ConfigureAwait(false);
+                // Rejected: do not offer it again, even if the login below fails.
+                if (token is null) Volatile.Write(ref _state, new State(null, null, default));
+            }
 
             // No refresh token, or it expired too: full login.
             token ??= await RequestAsync(
@@ -110,13 +114,17 @@ internal sealed class TokenProvider
 
         var token = parsed?.Data ?? parsed;
         if (status is >= 200 and < 300 && !string.IsNullOrEmpty(token?.AccessToken)) return token;
-        if (!throwOnFailure) return null;
+
+        // Only these say the credentials were turned down. A 5xx or 429 says nothing about them.
+        var rejected = status is 400 or 401 or 403;
+        if (rejected && !throwOnFailure) return null;
 
         // /token speaks OAuth: {"error": "invalid_grant", "error_description": "..."}.
-        throw new ShipinkAuthenticationException(
-            status,
-            ShipinkHttp.FirstNonEmpty(parsed?.Error, parsed?.Meta?.Code),
-            ShipinkHttp.FirstNonEmpty(parsed?.ErrorDescription, parsed?.Meta?.Message) ?? $"Shipink login failed with HTTP {status}.",
-            ShipinkHttp.Snippet(bytes));
+        var code = ShipinkHttp.FirstNonEmpty(parsed?.Error, parsed?.Meta?.Code);
+        var message = ShipinkHttp.FirstNonEmpty(parsed?.ErrorDescription, parsed?.Meta?.Message, parsed?.Message)
+                      ?? $"Shipink login failed with HTTP {status}.";
+        throw rejected
+            ? new ShipinkAuthenticationException(status, code, message, ShipinkHttp.Snippet(bytes))
+            : new ShipinkException(status, code, message, null, ShipinkHttp.Snippet(bytes));
     }
 }

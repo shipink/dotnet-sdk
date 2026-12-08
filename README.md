@@ -150,7 +150,7 @@ catch (ShipinkException ex) when (ex.Code == ShipinkErrorCodes.InvalidInput)
 
 - The SDK repeats it only when the API answers `CARRIER_UNAVAILABLE` or `SHIPMENT_CARRIER_REQUEST_TIMEOUT`. In those cases no shipment was created and any charge was reverted.
 - If it ends in a `TimeoutException` or a network error, the shipment **may exist**. Look for your order in `Shipments.ListAsync()` before you send it again, or you may buy a second label.
-- Cash on delivery: set `Payment = new ShipmentPayment { Type = PaymentTypes.CodCash, Amount = ..., Currency = "TRY" }`. Pass `PaymentType = [PaymentTypes.CodCash]` to `Rates.CalculateAsync` to list only the services that support it.
+- Cash on delivery: set `Payment = new ShipmentPayment { Type = PaymentTypes.CodCash, Amount = ..., Currency = "TRY" }`. Pass `PaymentType = new List<string> { PaymentTypes.CodCash }` to `Rates.CalculateAsync` to list only the services that support it.
 - Returns: `Direction = ShipmentDirections.Incoming`.
 
 ## Good to know

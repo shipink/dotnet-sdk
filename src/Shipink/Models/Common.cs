@@ -168,6 +168,7 @@ internal sealed class TokenBody
     public int? ExpiresIn { get; set; }
     public string? Error { get; set; }
     public string? ErrorDescription { get; set; }
+    public string? Message { get; set; }
     public Meta? Meta { get; set; }
     public TokenBody? Data { get; set; }
 }
