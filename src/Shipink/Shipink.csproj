@@ -17,6 +17,7 @@
     <PackageTags>shipink;shipping;kargo;label;tracking;ecommerce</PackageTags>
     <PackageProjectUrl>https://docs.shipink.io/api</PackageProjectUrl>
     <PackageReadmeFile>README.md</PackageReadmeFile>
+    <PackageLicenseExpression>MIT</PackageLicenseExpression>
   </PropertyGroup>
 
   <ItemGroup>

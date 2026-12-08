@@ -177,3 +177,7 @@ dotnet test
 ```
 
 The tests run against a fake HTTP handler, on .NET 8 and on .NET Framework 4.8 (which exercises the `netstandard2.0` build). They make no network calls.
+
+## License
+
+[MIT](LICENSE)
